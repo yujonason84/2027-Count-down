@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>跨年直播透明倒數疊圖</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#banner{position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);text-align:center;color:#fff;
+ background:rgba(10,10,40,.55);border:2px solid rgba(255,215,0,.85);border-radius:999px;
+ padding:14px 42px 16px;backdrop-filter:blur(4px);box-shadow:0 0 28px rgba(255,180,0,.45);white-space:nowrap}
+#label{font-size:clamp(16px,2.6vw,28px);letter-spacing:.35em;color:#ffe082;font-weight:700}
+#time{font-size:clamp(34px,6.5vw,76px);font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums;
+ text-shadow:0 2px 0 #b8860b,0 0 22px rgba(255,200,0,.8)}
+#big{position:fixed;inset:0;display:none;align-items:center;justify-content:center;color:#fff;
+ font-size:min(42vw,42vh);font-weight:900;text-shadow:0 0 40px #ffb300,0 6px 0 #b8860b;pointer-events:none}
+#big.pop{animation:pop .9s ease-out}
+@keyframes pop{0%{transform:scale(1.6);opacity:0}25%{opacity:1}100%{transform:scale(1);opacity:1}}
+#hint{position:fixed;top:14px;left:50%;transform:translateX(-50%);color:#fff;background:rgba(0,0,0,.55);
+ padding:8px 18px;border-radius:999px;font-size:15px;transition:opacity 1s;white-space:nowrap}
+.hidden{display:none!important}
+</style></head><body>
+<canvas id="fx"></canvas>
+<div id="hint">H 隱藏橫幅　T 試播最後 10 秒　F 放煙火</div>
+<div id="big"></div>
+<div id="banner"><div id="label">🎆 距離 2027 跨年還有</div><div id="time">--:--:--</div></div>
+<script>
+const $=id=>document.getElementById(id);
+const target=new Date(2027,0,1,0,0,0); // 本機時間 2027/1/1 00:00
+let demoEnd=null, celebrated=false, lastBig=null;
+const pad=n=>String(n).padStart(2,'0');
+function fmt(ms){
+  const s=Math.max(0,Math.ceil(ms/1000));
+  const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),sec=s%60;
+  return (d>0?d+' 天 ':'')+pad(h)+':'+pad(m)+':'+pad(sec);
+}
+function tick(){
+  const now=Date.now();
+  const end=demoEnd??target.getTime();
+  const remain=end-now;
+  if(remain>0){
+    $('time').textContent=fmt(remain);
+    if(remain<=10000){
+      const n=Math.ceil(remain/1000);
+      $('big').style.display='flex';
+      if(n!==lastBig){lastBig=n;$('big').textContent=n;
+        $('big').classList.remove('pop');void $('big').offsetWidth;$('big').classList.add('pop');}
+    }else{$('big').style.display='none';lastBig=null;}
+  }else if(!celebrated){
+    celebrated=true;demoEnd=null;
+    $('label').textContent='🎉 新年快樂';
+    $('time').textContent='2027';
+    $('big').style.display='none';
+    launch(14);
+    setTimeout(()=>{celebrated=false;$('label').textContent='🎆 距離 2027 跨年還有';},60000);
+  }
+  requestAnimationFrame(tick);
+}
+// 煙火
+const cv=$('fx'),ctx=cv.getContext('2d');let parts=[];
+function resize(){cv.width=innerWidth;cv.height=innerHeight}
+addEventListener('resize',resize);resize();
+const colors=['#ffd700','#ff5252','#40c4ff','#69f0ae','#e040fb','#ffab40','#ffffff'];
+function launch(n=1){
+  for(let i=0;i<n;i++){
+    const x=cv.width*(0.15+Math.random()*0.7),y=cv.height*(0.15+Math.random()*0.4);
+    const c=colors[Math.floor(Math.random()*colors.length)];
+    for(let j=0;j<90;j++){
+      const a=Math.random()*Math.PI*2,v=2+Math.random()*6;
+      parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:60+Math.random()*40,c});
+    }
+  }
+}
+(function draw(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  parts=parts.filter(p=>p.life>0);
+  for(const p of parts){
+    p.x+=p.vx;p.y+=p.vy;p.vy+=0.05;p.vx*=0.99;p.life--;
+    ctx.globalAlpha=Math.max(0,p.life/80);ctx.fillStyle=p.c;
+    ctx.beginPath();ctx.arc(p.x,p.y,2.6,0,7);ctx.fill();
+  }
+  ctx.globalAlpha=1;requestAnimationFrame(draw);
+})();
+addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(k==='h')$('banner').classList.toggle('hidden');
+  if(k==='t'){demoEnd=Date.now()+10000;celebrated=false;}
+  if(k==='f')launch(5);
+});
+setTimeout(()=>$('hint').style.opacity=0,6000);
+tick();
+</script></body></html>
