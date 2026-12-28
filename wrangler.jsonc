@@ -2,6 +2,6 @@
   "name": "2027-count-down",
   "compatibility_date": "2026-12-01",
   "assets": {
-    "directory": "./public"
+    "directory": "."
   }
 }
