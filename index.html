@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>跨年直播透明倒數疊圖</title>
+<title>跨年直播透明倒數疊圖（免鍵盤版）</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
 canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
@@ -15,18 +15,28 @@ canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
  font-size:min(42vw,42vh);font-weight:900;text-shadow:0 0 40px #ffb300,0 6px 0 #b8860b;pointer-events:none}
 #big.pop{animation:pop .9s ease-out}
 @keyframes pop{0%{transform:scale(1.6);opacity:0}25%{opacity:1}100%{transform:scale(1);opacity:1}}
-#hint{position:fixed;top:14px;left:50%;transform:translateX(-50%);color:#fff;background:rgba(0,0,0,.55);
- padding:8px 18px;border-radius:999px;font-size:15px;transition:opacity 1s;white-space:nowrap}
+#controls{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px;
+ transition:opacity .8s;z-index:10}
+#controls button{border:1px solid rgba(255,215,0,.8);background:rgba(0,0,0,.6);color:#fff;
+ padding:10px 18px;border-radius:999px;font-size:16px;cursor:pointer;font-family:inherit}
+#controls button:active{background:rgba(255,180,0,.7)}
 .hidden{display:none!important}
 </style></head><body>
 <canvas id="fx"></canvas>
-<div id="hint">H 隱藏橫幅　T 試播最後 10 秒　F 放煙火</div>
+<div id="controls">
+  <button id="btnDemo" type="button">試播最後 10 秒</button>
+  <button id="btnFire" type="button">放煙火</button>
+  <button id="btnBanner" type="button">隱藏橫幅</button>
+</div>
 <div id="big"></div>
 <div id="banner"><div id="label">🎆 距離 2027 跨年還有</div><div id="time">--:--:--</div></div>
 <script>
 const $=id=>document.getElementById(id);
-const target=new Date(2027,0,1,0,0,0); // 本機時間 2027/1/1 00:00
-let demoEnd=null, celebrated=false, lastBig=null;
+const params=new URLSearchParams(location.search);
+const target=new Date(2027,0,1,0,0,0);
+let demoEnd=params.get('demo')==='1'?Date.now()+10000:null;
+let celebrated=false,lastBig=null,celebrateTimer=null;
+if(params.get('banner')==='0')$('banner').classList.add('hidden');
 const pad=n=>String(n).padStart(2,'0');
 function fmt(ms){
   const s=Math.max(0,Math.ceil(ms/1000));
@@ -47,15 +57,20 @@ function tick(){
     }else{$('big').style.display='none';lastBig=null;}
   }else if(!celebrated){
     celebrated=true;demoEnd=null;
+    $('banner').classList.remove('hidden');
     $('label').textContent='🎉 新年快樂';
     $('time').textContent='2027';
     $('big').style.display='none';
     launch(14);
-    setTimeout(()=>{celebrated=false;$('label').textContent='🎆 距離 2027 跨年還有';},60000);
+    celebrateTimer=setInterval(()=>launch(4),2500);
+    setTimeout(()=>{
+      clearInterval(celebrateTimer);
+      celebrated=false;
+      $('label').textContent='🎆 距離 2027 跨年還有';
+    },60000);
   }
   requestAnimationFrame(tick);
 }
-// 煙火
 const cv=$('fx'),ctx=cv.getContext('2d');let parts=[];
 function resize(){cv.width=innerWidth;cv.height=innerHeight}
 addEventListener('resize',resize);resize();
@@ -80,12 +95,29 @@ function launch(n=1){
   }
   ctx.globalAlpha=1;requestAnimationFrame(draw);
 })();
-addEventListener('keydown',e=>{
-  const k=e.key.toLowerCase();
-  if(k==='h')$('banner').classList.toggle('hidden');
-  if(k==='t'){demoEnd=Date.now()+10000;celebrated=false;}
-  if(k==='f')launch(5);
+// 免鍵盤操作：按鈕點擊/觸控
+$('btnDemo').addEventListener('click',()=>{demoEnd=Date.now()+10000;celebrated=false;showControls();});
+$('btnFire').addEventListener('click',()=>{launch(5);showControls();});
+$('btnBanner').addEventListener('click',e=>{
+  const hidden=$('banner').classList.toggle('hidden');
+  e.currentTarget.textContent=hidden?'顯示橫幅':'隱藏橫幅';
+  showControls();
 });
-setTimeout(()=>$('hint').style.opacity=0,6000);
+// 按鈕 6 秒後自動消失，直播畫面保持乾淨；滑鼠移動或觸控畫面再出現
+let hideTimer=null;
+function showControls(){
+  if(params.get('controls')==='0')return;
+  $('controls').style.opacity=1;
+  $('controls').style.pointerEvents='auto';
+  clearTimeout(hideTimer);
+  hideTimer=setTimeout(()=>{
+    $('controls').style.opacity=0;
+    $('controls').style.pointerEvents='none';
+  },6000);
+}
+if(params.get('controls')==='0')$('controls').classList.add('hidden');
+addEventListener('mousemove',showControls);
+addEventListener('touchstart',showControls,{passive:true});
+showControls();
 tick();
 </script></body></html>
